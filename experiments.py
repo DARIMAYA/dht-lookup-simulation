@@ -41,11 +41,9 @@ def run_single_scenario(
     sim = make_sim(algo, cfg, seed=cfg.seed + seed_offset)
 
     res = SimResult(algorithm=algo, experiment=experiment)
-    total_time = 600.0  # 10 минут модельного времени
+    total_time = 600.0
     dt_step = total_time / cfg.num_requests
 
-    # Ожидаемое число уходов в секунду при среднем времени жизни mean_lifetime_sec
-    # и целевой доле отказов failure_rate (например, 7% по варианту)
     churn_rate_per_sec = (cfg.num_nodes * cfg.failure_rate) / max(1.0, cfg.mean_lifetime_sec)
     churn_accum = 0.0
     maint_accum = 0.0
@@ -74,15 +72,13 @@ def run_single_scenario(
                 sim.fail_nodes(departures)
                 sim.rejoin_nodes(departures)
 
-        # Сценарий 3: массовый отказ ~10% узлов в середине моделирования
+        # Сценарий 3: массовый отказ примерно 10% узлов в середине моделирования
         if experiment == "exp3_mass_failure" and (not mass_failure_done) and t >= mass_failure_time:
             mass_failure_done = True
             mass_count = max(1, int(round(cfg.num_nodes * cfg.mass_failure_rate)))
             sim.fail_nodes(mass_count)
-            # Часть узлов начинает возвращаться/перестраивать топологию постепенно
             sim.rejoin_nodes(max(1, mass_count // 2))
 
-        # Фоновое обслуживание таблиц маршрутизации
         maint_accum += dt_step
         if maint_accum >= cfg.maintenance_interval_sec:
             m_rate = sim.maintenance_step(maint_accum)
@@ -90,7 +86,6 @@ def run_single_scenario(
             bin_state_vals.append(sim.avg_state_size())
             maint_accum = 0.0
 
-        # Выполнение поискового запроса lookup
         rec = sim.lookup(
             t=t,
             req_id=req_idx,
